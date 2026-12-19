@@ -1,0 +1,48 @@
+name: Rehearse exact-commit gate without publishing
+on:
+  push:
+    branches: [develop]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Assert checkout ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Read and bind live GitHub CI evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INITIAL_SHA: "23167d3aa72c9c3f7c9a7aab282d4a8e5ea58af2"
+        run: |
+          set -euo pipefail
+          gate() { python3 scripts/release_ci_gate.py --repository "$GITHUB_REPOSITORY" --branch develop "$@"; }
+          evidence="$RUNNER_TEMP/ci-evidence.json"
+          # Both parallel synthetic workflows must finish before the gate can pass.
+          for i in $(seq 1 36); do
+            if gate --sha "$GITHUB_SHA" --output "$evidence" 2>"$RUNNER_TEMP/gate-error"; then
+              break
+            fi
+            if ! grep -Eq 'no trusted default-branch run for exact SHA|newest exact-SHA workflow run did not succeed|workflow evidence changed during collection' "$RUNNER_TEMP/gate-error"; then
+              cat "$RUNNER_TEMP/gate-error" >&2
+              exit 1
+            fi
+            sleep 8
+          done
+          if [[ ! -s "$evidence" ]]; then cat "$RUNNER_TEMP/gate-error" >&2; exit 1; fi
+          gate --sha "$GITHUB_SHA" --verify "$evidence"
+          if gate --sha "$INITIAL_SHA" --output "$RUNNER_TEMP/wrong.json" 2>"$RUNNER_TEMP/wrong-error"; then
+            echo "unexpected acceptance of SHA without CI" >&2; exit 1
+          fi
+          grep -F 'no trusted default-branch run for exact SHA' "$RUNNER_TEMP/wrong-error"
+          if (export GITHUB_RUN_ATTEMPT=$((GITHUB_RUN_ATTEMPT+1)); gate --sha "$GITHUB_SHA" --verify "$evidence"); then
+            echo "unexpected acceptance of different verifier attempt" >&2; exit 1
+          fi
+          cat "$evidence"
+          echo "Exact commit accepted; wrong commit and mismatched verifier attempt rejected."

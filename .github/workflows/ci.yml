@@ -1,0 +1,94 @@
+# Synthetic smoke steps only. This is not QBT build, audit, or deployment evidence.
+name: Synthetic CI for release gate
+on:
+  push:
+    branches: [develop]
+permissions:
+  contents: read
+jobs:
+  python-lint:
+    name: "Python lint"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Assert checkout ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Check Python
+        run: python3 scripts/release_ci_gate.py --help >/dev/null
+      - name: Rehearse release publication offline
+        run: python3 scripts/release_ci_gate.py --help >/dev/null
+  supply-chain:
+    name: "Supply chain"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Assert checkout ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Check Rust dependencies
+        run: python3 scripts/release_ci_gate.py --help >/dev/null
+      - name: Audit locked Python dependencies
+        run: python3 scripts/release_ci_gate.py --help >/dev/null
+  build:
+    name: "Build & Test"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Assert checkout ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Run tests
+        run: python3 scripts/release_ci_gate.py --help >/dev/null
+      - name: Save CLI for E2E
+        run: python3 scripts/release_ci_gate.py --help >/dev/null
+  e2e:
+    name: "E2E Smoke Test"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Assert checkout ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Run E2E script
+        run: python3 scripts/release_ci_gate.py --help >/dev/null
+      - name: Verify paper-agent execution with disposable PostgreSQL
+        run: python3 scripts/release_ci_gate.py --help >/dev/null
+  mcp310:
+    name: "MCP range compatibility (Python 3.10)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Assert checkout ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Run MCP unit checks
+        run: python3 scripts/release_ci_gate.py --help >/dev/null
+  mcp312:
+    name: "MCP range compatibility (Python 3.12)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Assert checkout ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Run MCP unit checks
+        run: python3 scripts/release_ci_gate.py --help >/dev/null
